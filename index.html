@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#080b19">
+<title>Hunter • Пепельный склеп</title>
+<style>
+* {box-sizing:border-box}
+:root {
+  color-scheme:dark;
+  --gold:#ffd991;
+  --edge:clamp(14px, 3.5vmin, 40px);
+  --unit:clamp(96px,19vmin,164px);
+  --top:max(var(--edge), env(safe-area-inset-top));
+  --bottom:max(var(--edge), env(safe-area-inset-bottom));
+  --left:max(var(--edge), env(safe-area-inset-left));
+  --right:max(var(--edge), env(safe-area-inset-right));
+}
+html,body {width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body {
+  background:#080b19;color:#fff7e1;font:600 16px Arial,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent
+}
+button {font:inherit;color:inherit;cursor:pointer;touch-action:none;outline-offset:4px}
+button:focus-visible {outline:2px solid #ffeca2}
+[hidden] {display:none!important}
+canvas {image-rendering:pixelated;display:block;pointer-events:none}
+#world {width:100%;height:100%;pointer-events:auto;cursor:crosshair}
+#hud {position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 1px #080610}
+#hud button {pointer-events:auto}
+#stats {position:absolute;top:var(--top);left:var(--left);display:flex;align-items:flex-start}
+#heart {width:clamp(37px,6.4vmin,61px);z-index:1;filter:drop-shadow(0 3px 0 #060510)}
+#bar {
+  position:relative;background:#200f20;margin:4px 0 0 -10px;
+  width:clamp(128px,19vw,225px);height:clamp(22px,3.7vmin,31px);
+  border:2px solid #d49a56;box-shadow:0 0 0 2px #0e0c1d,0 3px 0 2px #070619;
+  padding:2px
+}
+#hp {height:100%;background:linear-gradient(#ff9983 0 12%,#f0444c 12% 55%,#c62039 55% 82%,#920f33 82%);transition:width .12s}
+#health {position:absolute;inset:0;display:grid;place-items:center;letter-spacing:1px;font-size:clamp(12px,2vmin,16px);font-weight:900;text-shadow:0 1px 2px #300315,1px 1px #36091c}
+#power {display:flex;align-items:center;gap:6px;margin:8px 0 0 8px;color:#ffe4ae;font-size:clamp(13px,2.1vmin,18px)}
+#power canvas {width:1.35em}
+#mission {position:absolute;left:50%;transform:translateX(-50%);top:var(--top);width:max-content;text-align:center}
+h1,h2 {font-family:Georgia,'Times New Roman',serif;color:#ffdfa0;margin:0;line-height:1.15}
+h1 {font-size:clamp(21px,3.7vmin,36px);letter-spacing:.5px;display:flex;align-items:center;gap:.5em}
+h1:before,h1:after {content:"";width:1.55em;height:.4em;background:linear-gradient(90deg,#986242,#ffe399);clip-path:polygon(0 50%,70% 35%,84% 0,100% 50%,84% 100%,70% 65%)}
+h1:after {transform:scaleX(-1)}
+#goal {margin-top:5px;font-size:clamp(13px,2vmin,18px);color:#efe6d8}
+#goal:before {content:"";display:inline-block;width:.42em;height:.42em;transform:rotate(45deg);border:2px solid #ffbe5c;margin:0 .6em .05em 0}
+#toolbar {position:absolute;top:var(--top);right:var(--right);display:flex;gap:12px}
+.tool {
+  display:grid;place-items:center;width:clamp(42px,6.4vmin,58px);aspect-ratio:1;padding:0;
+  background:linear-gradient(#34344a,#161627);border:2px solid #bc905a;
+  box-shadow:0 0 0 2px #090a16,0 3px 0 2px #090913,inset 0 2px #595772;
+  border-radius:9px
+}
+.tool canvas {width:56%}
+.tool:active,.primary:active {transform:translateY(2px);filter:brightness(1.35)}
+#controls {
+  position:absolute;bottom:calc(var(--bottom) + 8px);left:calc(var(--left) + 8px);
+  right:calc(var(--right) + 8px);height:var(--unit);display:flex;align-items:flex-end
+}
+#stick {
+  width:var(--unit);height:var(--unit);position:relative;border:2px solid #acbade83;
+  border-radius:50%;background:radial-gradient(#1f2f4a60 30%,#0a1021ab 70%);
+  box-shadow:0 0 0 4px #0407178a,inset 0 0 0 4px #38476275;
+  pointer-events:auto;cursor:move
+}
+#stick i {position:absolute;inset:5%;transform:rotate(var(--angle));pointer-events:none}
+#stick i:after {
+  content:"";display:block;margin:auto;width:15%;height:9%;background:#d9dff0b5;
+  clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)
+}
+#knob {
+  position:absolute;left:25%;top:25%;width:50%;height:50%;border:2px solid #b1c5e0;
+  border-radius:50%;background:linear-gradient(#627a9d,#263553);
+  box-shadow:inset 0 3px #93a9c9,inset 0 -5px #16233f,0 0 0 4px #091128a6,0 6px 12px #010615;
+  pointer-events:none
+}
+.action {
+  position:relative;display:grid;place-items:center;isolation:isolate;border-radius:50%;aspect-ratio:1;
+  padding:0;border:3px solid var(--rim);background:var(--fill);
+  box-shadow:0 0 0 3px #191120,0 4px 0 3px #05091a,inset 0 0 0 3px #29192b,inset 0 7px 0 #ffffff35,inset 0 -8px #0c0c2455,0 0 24px var(--aura)
+}
+.action canvas {width:65%;filter:drop-shadow(0 3px 0 #1011219e)}
+#attack {
+  --rim:#ffcf76;--fill:linear-gradient(#de5742,#921f35 70%,#691a37);--aura:#ec502346;
+  width:calc(var(--unit)*.88);margin:0 0 4px calc(var(--unit)*.16)
+}
+#dash {
+  --rim:#91dffe;--fill:linear-gradient(#3176a7,#233b79 70%,#1c2549);--aura:#1cbaff42;
+  width:calc(var(--unit)*.59);margin:0 0 2px auto
+}
+.action.held,.action:active {filter:brightness(1.35);transform:translateY(3px)}
+#timer {position:absolute;inset:0;border-radius:50%;background:conic-gradient(#090d22cd var(--time),transparent 0);pointer-events:none}
+kbd {
+  position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);color:#d9d7df;
+  font:700 12px Arial,sans-serif;letter-spacing:1px;text-shadow:0 2px 2px black;white-space:nowrap
+}
+#modal {
+  position:absolute;inset:0;display:grid;place-items:center;padding:14px;
+  background:#050617ac;overflow:auto;touch-action:pan-y
+}
+.panel {
+  position:relative;width:min(360px,93vw);text-align:center;padding:clamp(16px,4vmin,28px);
+  background:linear-gradient(145deg,#25253b,#121428);border:2px solid #d9a757;
+  box-shadow:0 0 0 4px #0c0d1c,0 18px 60px #02020dbb,inset 0 0 0 5px #17172a,inset 0 0 0 6px #675644;
+  border-radius:9px
+}
+h2 {font-size:clamp(26px,5vmin,34px)}
+#prize {width:70px;margin:16px auto 10px;filter:drop-shadow(0 0 15px #71ecff82)}
+#itemName {font-size:19px;color:#82f8ec}
+#details {white-space:pre-line;color:#e0ddec;font-size:15px;line-height:1.6;font-weight:500;margin:14px 0 20px}
+.primary {
+  width:100%;border-radius:6px;padding:12px 20px;border:2px solid #ffe5a4;color:#371f19;
+  background:linear-gradient(#ffda8c,#e89e4c);box-shadow:0 3px 0 #814431;font-weight:800
+}
+@media (pointer:fine) and (min-height:520px) {
+  #controls {bottom:calc(var(--bottom) + 24px)}
+}
+@media (pointer:coarse),(max-height:519px) {kbd {display:none}}
+@media (max-width:760px) and (orientation:portrait) {
+  :root {--unit:clamp(98px,29vw,145px)}
+  #mission {top:calc(var(--top) + 68px)}
+  h1 {font-size:clamp(20px,5.5vw,29px)}
+}
+@media (max-width:560px) and (orientation:portrait) {
+  #attack {margin-left:calc(var(--unit)*.12)}
+  #controls {left:var(--left);right:var(--right)}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  :root {--unit:clamp(80px,23vmin,114px);--edge:12px}
+  #controls {bottom:var(--bottom)}
+  #toolbar {gap:9px}
+  #power {margin-top:5px}
+  #goal {margin-top:2px}
+  h1 {font-size:19px}
+}
+@media (max-width:615px) and (orientation:landscape) {
+  h1 {display:none}
+  #mission {top:calc(var(--top) + 12px);left:55%}
+  #bar {width:100px}
+}
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Пепельный склеп. Коснитесь пола, чтобы идти."></canvas>
+<div id="hud">
+  <div id="stats">
+    <canvas id="heart"></canvas>
+    <div>
+      <div id="bar"><div id="hp"></div><span id="health"></span></div>
+      <div id="power"><canvas id="weapon"></canvas><span id="damage"></span></div>
+    </div>
+  </div>
+  <div id="mission"><h1>Пепельный склеп</h1><div id="goal" aria-live="polite"></div></div>
+  <div id="toolbar">
+    <button class="tool" id="sound" aria-label="Звук" aria-pressed="true"><canvas></canvas></button>
+    <button class="tool" id="pause" aria-label="Пауза и управление"><canvas></canvas></button>
+  </div>
+  <div id="controls">
+    <div id="stick" role="group" aria-label="Джойстик">
+      <i style="--angle:0deg"></i><i style="--angle:90deg"></i>
+      <i style="--angle:180deg"></i><i style="--angle:270deg"></i>
+      <div id="knob"></div><kbd>W A S D</kbd>
+    </div>
+    <button id="dash" class="action" aria-label="Рывок"><canvas></canvas><span id="timer"></span><kbd>Shift</kbd></button>
+    <button id="attack" class="action" aria-label="Удар мечом"><canvas></canvas><kbd>Пробел</kbd></button>
+  </div>
+</div>
+<div id="modal" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="title">
+    <h2 id="title"></h2>
+    <canvas id="prize" hidden></canvas>
+    <div id="itemName"></div>
+    <p id="details"></p>
+    <button id="resume" class="primary"></button>
+  </div>
+</div>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const world = byId("world");
+const ctx = world.getContext("2d", {alpha:false});
+const room = document.createElement("canvas");
+const stone = room.getContext("2d");
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+const tau = Math.PI * 2;
+const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+function rect(g, x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(Math.round(x), Math.round(y), w, h);
+}
+
+function ellipse(g, x, y, rx, ry, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, tau);
+  g.fill();
+}
+
+function glow(g, x, y, radius, color) {
+  const light = g.createRadialGradient(x,y,0,x,y,radius);
+  light.addColorStop(0, color);
+  light.addColorStop(1, "transparent");
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  rect(g, x-radius, y-radius, radius*2, radius*2, light);
+  g.restore();
+}
+
+// One character per pixel. Sprites share the steel, cloth and gold ramps.
+const colors = {
+  "#":"#0b0b1b", k:"#201a31", d:"#3a3b5d", s:"#64759a", l:"#a8c1da", w:"#edfaff",
+  t:"#12416a", b:"#087bc0", c:"#30d4f3", a:"#a5fff1", x:"#005175",
+  m:"#4a142c", r:"#99203a", R:"#de3541", o:"#ff773a", y:"#ffcc4b", Y:"#fff5ac",
+  v:"#693732", h:"#a65d32", g:"#e9993e", G:"#ffd57a", p:"#7143ac", P:"#c778ff"
+};
+function sprite(rows, palette = {}) {
+  const image = document.createElement("canvas");
+  image.width = Math.max(...rows.map(row => row.length));
+  image.height = rows.length;
+  const pen = image.getContext("2d");
+  rows.forEach((row, y) => [...row].forEach((key, x) => {
+    const color = palette[key] || colors[key];
+    if (color) rect(pen, x, y, 1, 1, color);
+  }));
+  return image;
+}
+function icon(selector, image) {
+  const canvas = document.querySelector(selector);
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d").drawImage(image,0,0);
+}
+
+icon("#heart", sprite([
+  "..#####...#####..",
+  ".#ooooR#.#oRRRR#.",
+  "#oYYoRRR#oRRRRRr#",
+  "#oYRRRRRRRRRRRRr#",
+  "#oRRRRRRRRRRRRrr#",
+  "#RRRRRRRRRRRRrrr#",
+  ".#RRRRRRRRRRrrm#.",
+  "..#RRRRRRRRrrm#..",
+  "...#RRRRRRrrm#...",
+  "....#RRRRrrm#....",
+  ".....#RRrrm#.....",
+  "......#rrm#......",
+  ".......#m#.......",
+  "........#........"
+]));
+const swordArt = [
+  "..............###",
+  "............##ww#",
+  "...........#wwwl#",
+  "..........#wwwls#",
+  ".........#wwwls#.",
+  "........#wwwls#..",
+  ".......#wwwls#...",
+  "...##.#wwwls#....",
+  "...#G#wwwls#.....",
+  "...#gG#wls#......",
+  "....#gGGs#.......",
+  "....#vgcGG##.....",
+  "...#vh#gggG#.....",
+  ".##vh#.####......",
+  "#Ggh#............",
+  "#gg#.............",
+  ".##.............."
+];
+const blades = [
+  sprite(swordArt),
+  sprite(swordArt, {w:"#b5fffc",l:"#36f0e4",s:"#1b90c1",c:"#ed446c"}),
+  sprite(swordArt, {w:"#f9caff",l:"#ce81ff",s:"#853cdf",c:"#72defd"}),
+  sprite(swordArt, {w:"#fff2aa",l:"#ffaf40",s:"#e34822",c:"#ffffff"})
+];
+icon("#attack canvas", blades[0]);
+icon("#dash canvas", sprite([
+  "...................",
+  ".........########..",
+  "........#aawwwwc#..",
+  ".......#cccaacc#...",
+  "..aa....##lbbs#....",
+  "....acc..#wwlc#....",
+  ".....a..#wwlc#.....",
+  "..cccc.#wwlc##.....",
+  "......#wwllbc##....",
+  ".aaaa.#wllbbccc##..",
+  ".....#wlcbbxxlllw#.",
+  "..cc.#cllccccccca#.",
+  "....#xxttbbccccc#..",
+  "....############...",
+  "..cc...............",
+  "..................."
+]));
+icon("#pause canvas",sprite([
+  ".............",".GGGG...GGGG.",".GYYG...GYYG.",".GYYG...GYYG.",
+  ".GYYG...GYYG.",".GYYG...GYYG.",".GYYG...GYYG.",".GYYG...GYYG.",
+  ".GYYG...GYYG.",".GYYG...GYYG.",".gggg...gggg.","............."
+]));
+const speaker = sprite([
+  "......G...G..",".....GG....G.","....GYG.G...G","GGGGYYG..G..G",
+  "GYYYYYG..G..G","GYYYYYG..G..G","GGGGYYG..G..G","....GYG.G...G",
+  ".....GG....G.","......G...G.."
+]);
+const muted = sprite([
+  "......G......",".....GG......","....GYG......","GGGGYYG.G...G",
+  "GYYYYYG..G.G.","GYYYYYG...G..","GGGGYYG..G.G.","....GYG.G...G",
+  ".....GG......","......G......"
+]);
+icon("#sound canvas",speaker);
+
+
+const knight = sprite([
+  ".....########............",
+  "...##bccaaacc##..........",
+  "..#bcaaacccbbbc#.........",
+  ".#ccbbb###bcbbbx#........",
+  ".#bbxx#...#bbbxx#........",
+  "#bxx##.....#xx##.........",
+  "#xx#.....##hGGgh##.......",
+  ".##....##slwwwwlgl##.....",
+  "......#slwwwwwwlGGlw#....",
+  ".....#slwwwwwwllwGlls#...",
+  ".....#lwwllslllssGsss#...",
+  "....#slwlsssssdddgdss#...",
+  "....#lllsdd#####dgd###...",
+  "....#slld#kkkk###g#kk#...",
+  "....#ssl#kkkaaac#h#ac#...",
+  "....#dss#kkkccct#h#bt#...",
+  ".....#dsld######sGss#....",
+  "....##dsslllsdsdlgss#....",
+  "...#cc#dddssdsdsdgs#.....",
+  ".##abbc###dddsdsss#......",
+  "#acbbxx#bccccbbbxx##.....",
+  ".#txx##ss#bcaaacb#sl#....",
+  ".###.#lwlld###bb#swwl#...",
+  "....#llssds#sllss#ssd#...",
+  "....#dssdd#slsssd#dvh#...",
+  "....#kslh#hggGGgh##hg#...",
+  "...#tb#hh#ddgYggd#.##....",
+  "...#txx##slssdsll#.......",
+  "..#tbxx#dsldd#dss#.......",
+  "..#xxx#dsdsd#.#ddd#......",
+  "...###ssssd#..#slss#.....",
+  ".....#llssd#..#llssd#....",
+  ".....#######..#######...."
+]);
+const guard = sprite([
+  "....##......................##....",
+  "...#G#......................#G#...",
+  "..#GY#......................#YG#..",
+  ".#GYg#......................#gYG#.",
+  ".#GGg#.......########.......#gGG#.",
+  ".#GGgh#....##RoRRRRrr##....#hgGG#.",
+  ".#ggghh####RooRRRRRRRrr####hhggg#.",
+  "..#gghhv#mRooRRRRRRRrRrrm#vhhgg#..",
+  "..#hhvv#mRoRRRRooRRRRRrrrm#vvhh#..",
+  "...##vm#RRRRRRoRRRRRrrrRrm#mv##...",
+  ".###m##RoRRRRRRRRRRrrrrrrrm##m###.",
+  ".#rrr#RRRRRRRoRRRRRRRRrrrrrm#rrr#.",
+  "..#Rr#rmmmrrRRRRRrrrmmmmrrrm#rR#..",
+  "...#rm#kkkmmrrrrrmmkkkkk#rrrmr#...",
+  "....##m#YyykmrrrmkyyyyYk#rrm##....",
+  ".....#r#oYYykkmkkyYYYyok#rrm#.....",
+  ".....#rr#ooo#mrmm#ooo##rrrrm#.....",
+  ".....#mrRrrRrrRRRrrrrRRRrrrm#.....",
+  "....##mrGrrmmmrmmmmmmGrrrmrm##....",
+  "...#hG#rYY##########YYrrrm#Ggh#...",
+  "..#ggg#m#G#Y#Y##Y#Y#G#rrm#ggggg#..",
+  ".#gdhhg#m##########mmrm##ghhhdgh#.",
+  ".#ddssdh##mrrrrrrrrm###hdssdsddh#.",
+  "#hsssdddhh##########hhdddssllsshg#",
+  "#ggghhhgggkggghhhgggkggghhhhhgggh#",
+  ".#rrrm##kdshgggyggghsdk##mrrrrrm#.",
+  ".#oRRrm#dsddhhgGghhddsd#mrrRRRrm#.",
+  "#oRRRrm#kdsdddhghdddddk#mrRoRRRrm#",
+  "#RrRRrm#hhhhhggGgghhhhh#mRrRRrRrm#",
+  "#rmmrrm#vhhhgGYYYGghhhv#mrrmrrmrm#",
+  ".#g#g##ddssdhgGGghddssd##g##g#g#..",
+  "..###.#ddskk#####kkdsdd#.######...",
+  ".....#mrRrm#.....#mrrRrm#.........",
+  "....#rRRrrm#.....#mrrRRrm#........",
+  "...#gg#gg#m#.....#m#gg#gg#........",
+  "...#########.....#########........"
+]);
+const skull = sprite([
+  "...#####...","..#llwll#..",".#lwwwwll#.",".#lwwwlll#.",
+  ".#l##l##s#.",".#s##l##s#.","..#lsksl#..","...#lsl#...","...#####..."
+]);
+const crystal = sprite([
+  ".........a......","........awc.....",".......awac.....",".......wacb.....",
+  ".......acbc.....",".......acbb.....","......awcb..c...","..c...accb.ac...",
+  "..ac..acbb.acb..","..acc.accb.act..","..bccbcbbbacbt..","...bccbbtbcbt...",
+  "...tccbbtbbt....","...tbcbxtbtt....","....txbtxtt....."
+]);
+const marker = sprite(["###########","#aaaaaaaaa#",".#accccca#.","..#bcccb#..","...#bcb#...","....#x#....",".....#....."]);
+const crest = sprite([
+  ".l.................l.",
+  ".sl......Gg.......ls.",
+  ".ssl....gYGg.....lss.",
+  "..dsl..slGgss...lsd..",
+  "..dsllsllllllslllsd..",
+  "...ddslwwwwwwlsdd....",
+  "....dllwwwwlllld.....",
+  ".....slllslslls......",
+  "....dssddssddssd.....",
+  ".....ls##sd##sl......",
+  ".....ssoossooss......",
+  ".....dlsdkdslsd......",
+  "......dlsdslsd.......",
+  ".......sdsdsd........",
+  ".......ddddd........."
+]);
+let width, height, midX, midY, floorTop, floorBottom, edge, radius;
+let torches, crystals;
+let seed;
+function random() {
+  seed = (1664525 * seed + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+function pick(array) {return array[Math.floor(random()*array.length)]}
+function block(x,y,w,h,color) {rect(stone,x,y,w,h,color)}
+
+function brick(x, y, w, h, front = false) {
+  const base = front ? pick(["#494665","#4d5070","#454862"]) : pick(["#2f324f","#333550","#353853","#2c2d49"]);
+  block(x,y,w,h,"#0d1022");
+  block(x+1,y,w-2,h-2,base);
+  block(x+1,y+1,1,h-4,"#515574");
+  block(x+2,y,w-4,1,front ? "#83839c" : "#585873");
+  block(x+2,y+h-3,w-4,1,"#23233e");
+  block(x+w-3,y+2,2,h-5,"#1a19333d");
+  for(let i=0;i<w/4;i++) {
+    block(x+2+random()*(w-6),y+2+random()*(h-6),pick([1,2,3]),1,pick(["#19193347","#abaaca21"]));
+  }
+}
+function pillar(x, y) {
+  block(x-10,y-36,20,42,"#0c0b1dad");
+  brick(x-8,y-34,16,31,true);
+  block(x-6,y-31,3,25,"#76759488");
+  block(x-2,y-31,2,25,"#1a1d3566");
+  block(x+4,y-31,2,25,"#18213a66");
+  brick(x-10,y-40,20,8,true);
+  brick(x-9,y-7,18,7,true);
+  brick(x-11,y-2,22,7,true);
+}
+function vine(x,y,length) {
+  for(let j=0;j<length;j++) {
+    if (random() < .26) x += pick([-1,1]);
+    block(x,y+j,1,1,"#143032");
+    if (random() < .38) {
+      const side = pick([-1,1]);
+      block(x+side-1,y+j,3,2,pick(["#214442","#2d594c","#25454b"]));
+      block(x+2*side,y+j,1,1,"#58805b");
+    }
+  }
+}
+function flagstone(x,y,w,h) {
+  const c = pick(["#3c405e","#393d5a","#343953","#353955","#393b59","#373e5b"]);
+  block(x,y,w-1,h-1,"#252841");
+  block(x+1,y,w-3,h-3,c);
+  block(x,y+1,w-1,h-5,c);
+  block(x+2,y,w-5,1,"#9092b23a");
+  block(x+1,y+1,1,h-6,"#6c729637");
+  block(x+3,y+h-4,w-6,1,"#1c1d371f");
+  for (let i=0;i<9;i++) {
+    const px=x+3+random()*(w-9), py=y+2+random()*(h-7);
+    block(px,py,pick([1,2,3,4]),pick([1,1,2]),pick(["#16193129","#8289a224","#16163630"]));
+  }
+  if (random() < .29) {
+    let cx=x+6+random()*(w-15);
+    for(let i=0;i<6;i++) {
+      block(cx,y+i,2,1,"#22273e");
+      block(cx+2,y+i,1,1,"#58597a");
+      cx+=pick([-2,-1,1]);
+    }
+  }
+}
+
+function seal() {
+  const g=stone;
+  g.save();
+  g.translate(midX,midY);
+  g.scale(1,.78);
+  g.lineWidth=1.3;
+  function ring(r, color, start=0, end=tau) {
+    g.strokeStyle=color;
+    g.beginPath();
+    g.arc(0,0,r,start,end);
+    g.stroke();
+  }
+  ring(radius+2,"#5e608191");
+  ring(radius+1,"#202541");
+  ring(radius-2,"#242944");
+  ring(radius-10,"#242944");
+  ring(radius-12,"#575e8275");
+  for(let n=0;n<24;n++) {
+    g.rotate(tau/24);
+    rect(g,-1,-radius+4,1,4,"#8282a6a1");
+    rect(g,0,-radius+(n%2?4:6),2,1,"#8282a6a1");
+    rect(g,-2,-radius+5,1,1,"#978aaa85");
+    if(n%3===0) {
+      g.beginPath();
+      g.moveTo(0, -radius+10);
+      g.lineTo(radius*.23, -radius*.23);
+      g.lineTo(0,0);
+      g.lineTo(-radius*.23,-radius*.23);
+      g.closePath();
+      g.strokeStyle="#212542c9";
+      g.stroke();
+      g.fillStyle="#27284451";
+      g.fill();
+    }
+  }
+  ring(radius*.34,"#6b6a8c70");
+  ring(radius*.29,"#202540");
+  g.rotate(Math.PI/4);
+  g.strokeRect(-radius*.12,-radius*.12,radius*.24,radius*.24);
+  g.restore();
+}
+
+function gate(x,y) {
+  // Heavy portcullis, arch stones and a carved skull keystone.
+  block(x-35,y-4,70,10,"#13132490");
+  brick(x-33,y,66,6,true);
+  brick(x-29,y-3,58,6,true);
+  block(x-23,y-27,46,27,"#060712");
+  ellipse(stone,x,y-26,23,20,"#070711");
+  for (let i=-3;i<=3;i++) {
+    const h = 42-i*i;
+    block(x+i*6-1,y-h,3,h-1,"#303044");
+    block(x+i*6-1,y-h,1,h-2,"#585167");
+    block(x+i*6,y-1,1,1,"#565269");
+  }
+  for(const dy of [-8,-25]) {
+    block(x-22,y+dy,45,4,"#39364c");
+    block(x-22,y+dy,45,1,"#5b5972");
+    for(let i=-3;i<=3;i++) block(x+i*6,y+dy+1,1,1,"#b2865d");
+  }
+  for (const side of [-1,1]) {
+    for(let j=0;j<3;j++) brick(x+side*26-5,y-30+j*10,11,11,true);
+    brick(x+side*26-7,y-5,15,7,true);
+    brick(x+side*26-7,y-30,15,7,true);
+  }
+  for (let i=-4;i<=4;i++) {
+    stone.save();
+    stone.translate(x,y-24);
+    stone.rotate(i*.327);
+    brick(-5,-32,11,13,true);
+    stone.restore();
+  }
+  block(x-6,y-55,12,15,"#1a192c");
+  stone.drawImage(crest,x-10,y-56);
+  glow(stone,x,y-46,10,"#ed5c164a");
+}
+
+function lightStand(x,y) {
+  block(x-3,y,7,14,"#14101e");
+  block(x-1,y+4,2,8,"#884a38");
+  block(x-5,y+4,11,3,"#211428");
+  block(x-7,y,15,4,"#171225");
+  block(x-6,y+1,13,1,"#e19647");
+  block(x-4,y+3,9,1,"#99412f");
+  block(x,y+4,1,2,"#ffba59");
+  torches.push({x,y});
+  glow(stone,x,y-4,49,"#ff531546");
+  glow(stone,x,y-4,29,"#ff6d184d");
+}
+
+function scatter(x,y) {
+  for(let j=0;j<18;j++) {
+    const px=x+random()*22-11, py=y+random()*12-6;
+    const w=pick([1,2,3,5]);
+    block(px,py,w,2,"#1c2036");
+    block(px,py-1,w,1,pick(["#48506b","#303650","#60617a"]));
+  }
+}
+
+function buildRoom() {
+  room.width=width;
+  room.height=height;
+  seed=37;
+  torches=[];
+  crystals=[];
+  block(0,0,width,height,"#0b0c1b");
+  const start=edge-8;
+  block(start,floorTop,width-2*start,floorBottom-floorTop+12,"#1d223c");
+  for (let row=0;row*18 < floorBottom-floorTop+16;row++) {
+    for(let x=start-16*(row%2);x<width-start;x+=32) flagstone(x,floorTop+row*18,32,18);
+  }
+  seal();
+  for(let j=0;j<width*height/480;j++) {
+    const x=start+random()*(width-start*2);
+    const y=floorTop+random()*(floorBottom-floorTop);
+    block(x,y,2,1,"#16193269");
+    if(random()<.3) block(x-1,y-1,2,1,"#7673919c");
+  }
+  const shade = stone.createLinearGradient(0,floorTop,0,floorTop+25);
+  shade.addColorStop(0,"#07081aba");
+  shade.addColorStop(1,"#07081a00");
+  block(0,floorTop,width,25,shade);
+  for (let i=0;i<2;i++) {
+    const side=i===0 ? 1 : -1;
+    const x=i===0 ? edge : width-edge;
+    const fall=stone.createLinearGradient(x,0,x+side*32,0);
+    fall.addColorStop(0,"#070617be");
+    fall.addColorStop(1,"#07061700");
+    block(Math.min(x,x+side*32),floorTop,32,floorBottom-floorTop,fall);
+    for(let j=0;j<4;j++) scatter(x+side*(10+random()*9),floorTop+random()*(floorBottom-floorTop));
+    for(let j=0;j<6;j++) scatter(midX+side*(32+random()*(midX-edge-42)),pick([floorTop+6,floorBottom-8]));
+  }
+  for(let row=0;row*12<floorTop+12;row++) {
+    for(let x=-14*(row%2);x<width;x+=28) brick(x,floorTop-12*(row+1),28,12);
+  }
+  for(let x=0;x<width;x+=24) brick(x,floorTop-7,24,8);
+  for(const sign of [-1,1]) {
+    pillar(midX+sign*46,floorTop-2);
+    for(let x=midX+sign*79;x>edge+21 && x<width-edge-21;x+=sign*76) {
+      pillar(x+sign*11,floorTop-3);
+      for(let k=-5;k<=5;k+=2) vine(x+k,floorTop-45,7+random()*30);
+    }
+    for(let k=0;k<7;k++) vine(midX+sign*(28+random()*13),floorTop-49,10+random()*26);
+  }
+  gate(midX,floorTop);
+  for(const sign of [-1,1]) lightStand(midX+sign*46,floorTop-16);
+
+  for (let x=0;x<width;x+=26) {
+    for(let y=floorBottom;y<height;y+=12) brick(x,y,26,12);
+    brick(x,floorBottom,26,9,true);
+  }
+  for(const side of [-1,1]) {
+    const x=side<0?edge:width-edge;
+    const left=side<0?0:x;
+    block(left,0,edge,height,"#090b19");
+    for(let col=0;col*14<edge;col++) {
+      for(let y=-12*(col%2);y<height;y+=22) {
+        brick(x+side*(col*14+7)-7,y,14,22,col===0);
+      }
+    }
+    pillar(x+side*4,floorTop);
+    pillar(x+side*4,floorBottom);
+    for(let k=0;k<5;k++) vine(x+random()*12-6,floorTop-30,10+random()*27);
+    if (floorBottom-floorTop>200) {
+      pillar(x+side*4,midY+14);
+      lightStand(x+side*4,midY-9);
+    }
+    lightStand(x+side*3,floorBottom-14);
+    for(const y of [floorTop+15,floorBottom-5]) {
+      const cx=x-side*(side<0?12:15);
+      glow(stone,cx,y-7,35,"#00cde33a");
+      stone.drawImage(crystal,cx-8,y-15);
+      crystals.push({x:cx,y:y-9});
+    }
+    const boneX=x-side*(midX-edge)*.36;
+    const boneY=side<0 ? floorTop+10 : floorBottom-10;
+    stone.drawImage(skull,Math.round(boneX-5),boneY-6);
+    block(boneX+7,boneY+1,5,1,"#afa6a1");
+    for(let i=0;i<6;i++) vine(x-side*(7+random()*22),floorBottom+2,5+random()*19);
+  }
+  const vignette=stone.createLinearGradient(0,0,0,height);
+  vignette.addColorStop(0,"#050616fb");
+  vignette.addColorStop(Math.max(0,(floorTop-59)/height),"#070819eb");
+  vignette.addColorStop((floorTop-28)/height,"#07081a18");
+  vignette.addColorStop((floorBottom-18)/height,"#07081a00");
+  vignette.addColorStop(1,"#040519fc");
+  block(0,0,width,height,vignette);
+}
+
+
+let hero, enemy, loot, target, swing;
+let controlBounds=[];
+let particles=[], numbers=[], echoes=[];
+let phase="idle", paused=false, round=1, power=18, blade=0;
+let elapsed=0, shake=0;
+let audio, soundOn=true;
+const keys=new Set();
+const stick={x:0,y:0,id:null};
+let attackId=null;
+const dashTime=1.5;
+const attackRange=44;
+const dangerRadius=42;
+const items = [
+  null,
+  {name:"Клинок инея", bonus:4, color:"#71ffe7"},
+  {name:"Сумеречный клык", bonus:6, color:"#dda1ff"},
+  {name:"Осколок солнца", bonus:9, color:"#ffcc6e"}
+];
+
+function fit(actor) {
+  actor.x=clamp(actor.x,edge+16,width-edge-16);
+  // Taper the playable corners around the thumb controls in landscape.
+  let limit=floorBottom-5;
+  for(const button of controlBounds) {
+    const outside=Math.max(0,button.left-actor.x,actor.x-button.right);
+    limit=Math.min(limit,button.top-5+outside);
+  }
+  actor.y=clamp(actor.y,floorTop+22,limit);
+}
+
+function resize() {
+  const scale=Math.min(innerWidth/222, innerHeight/264);
+  const old={width,height,edge,top:floorTop,bottom:floorBottom};
+  width=world.width=Math.round(innerWidth/scale);
+  height=world.height=Math.round(innerHeight/scale);
+  ctx.imageSmoothingEnabled=false;
+  const headerEnd=byId("mission").getBoundingClientRect().bottom;
+  const controlsTop=byId("controls").getBoundingClientRect().top;
+  controlBounds=["stick","dash","attack"].map(id=>{
+    const bounds=byId(id).getBoundingClientRect();
+    return {left:bounds.left/scale, right:bounds.right/scale, top:bounds.top/scale};
+  });
+  edge=Math.round(clamp(width*.085,16,58));
+  floorTop=Math.min(Math.ceil(headerEnd/scale)+55,Math.floor(height*.43));
+  floorBottom=width<height ? Math.round(controlsTop/scale)-5 : height-30;
+  if(floorBottom-floorTop<128) floorBottom=floorTop+128;
+  midX=Math.round(width/2);
+  midY=Math.round((floorTop+floorBottom)/2);
+  radius=Math.round(Math.min((midX-edge)*.72,(floorBottom-floorTop)*.44,86));
+  buildRoom();
+  if (!hero) return;
+  for(const actor of [hero,enemy,loot,target]) {
+    if (!actor) continue;
+    actor.x=edge+(actor.x-old.edge)*(width-2*edge)/(old.width-2*old.edge);
+    actor.y=floorTop+(actor.y-old.top)*(floorBottom-floorTop)/(old.bottom-old.top);
+    fit(actor);
+  }
+  particles=[];
+  numbers=[];
+  echoes=[];
+  clearInput();
+  draw();
+}
+
+// The first gesture unlocks Web Audio on mobile browsers.
+function unlock() {
+  if(!soundOn || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  if(audio.state==="suspended") audio.resume();
+}
+
+function tone(start, end, duration, volume=.045, type="triangle", delay=0) {
+  if(!audio || !soundOn) return;
+  const osc=audio.createOscillator();
+  const gain=audio.createGain();
+  const t=audio.currentTime+delay;
+  osc.type=type;
+  osc.frequency.setValueAtTime(start,t);
+  osc.frequency.exponentialRampToValueAtTime(end,t+duration);
+  gain.gain.setValueAtTime(.001,t);
+  gain.gain.exponentialRampToValueAtTime(volume,t+.008);
+  gain.gain.exponentialRampToValueAtTime(.001,t+duration);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t+duration);
+}
+
+function updateStats() {
+  byId("hp").style.width=hero.hp+"%";
+  byId("health").textContent=hero.hp+" / 100";
+  byId("damage").textContent="Урон "+power;
+  icon("#weapon",blades[blade]);
+  icon("#attack canvas",blades[blade]);
+}
+
+function start() {
+  clearInput();
+  hero={x:midX-radius*.72,y:midY+radius*.48+9,hp:100,face:1,walk:0,hit:0,
+        cooldown:0, dash:0, recovery:0, immune:0};
+  const maxHp=108+(round-1)*24;
+  enemy={x:midX+radius*.72,y:midY-radius*.4+8,hp:maxHp,maxHp,face:-1,walk:0,
+         hit:0,windup:0,cooldown:0,impact:0};
+  phase="idle";
+  paused=false;
+  swing=null;
+  loot=null;
+  shake=0;
+  particles=[];
+  numbers=[];
+  echoes=[];
+  byId("modal").hidden=true;
+  byId("hud").inert=false;
+  byId("goal").textContent="Победите стража";
+  updateStats();
+}
+
+function panel(title, details, button) {
+  clearInput();
+  byId("title").textContent=title;
+  byId("details").textContent=details;
+  byId("resume").textContent=button;
+  byId("prize").hidden=phase!=="won";
+  byId("itemName").textContent="";
+  if (phase==="won") {
+    icon("#prize",blades[blade]);
+    byId("itemName").textContent=items[blade].name;
+    byId("itemName").style.color=items[blade].color;
+  }
+  byId("modal").hidden=false;
+  byId("hud").inert=true;
+  byId("resume").focus({preventScroll:true});
+}
+function pause() {
+  if(paused || phase==="won" || phase==="lost") return;
+  paused=true;
+  const touch=matchMedia("(pointer:coarse)").matches;
+  const instructions=touch ?
+    "Идите джойстиком или коснитесь пола.\nУдерживайте меч для серии ударов.\nСапог даёт рывок в сторону движения." :
+    "WASD, стрелки или клик — движение.\nПробел — удар. Shift — рывок.\nУдерживайте удар для серии атак.";
+  panel("Пауза",instructions+"\nВыйдите из круга до удара стража.","Продолжить");
+}
+function resume() {
+  if(paused) {
+    paused=false;
+    byId("modal").hidden=true;
+    byId("hud").inert=false;
+  } else {
+    if(phase==="won") round++;
+    start();
+  }
+}
+
+function burst(x,y,color,count) {
+  for(let j=0;j<count;j++) {
+    const a=Math.random()*tau, speed=15+Math.random()*62;
+    particles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-24,
+      life:.18+Math.random()*.32,color,size:Math.random()>.7 ? 2 : 1});
+  }
+}
+function damageLabel(actor, amount, color) {
+  numbers.push({x:actor.x,y:actor.y-33,amount,color,life:.65});
+}
+
+function drop() {
+  phase="loot";
+  target=null;
+  const roll=Math.random();
+  const tier=roll<.12?3:roll<.4?2:1;
+  loot={x:enemy.x,y:enemy.y,tier,age:0};
+  byId("goal").textContent="Подойдите к мечу";
+  burst(enemy.x,enemy.y-15,items[tier].color,32);
+  tone(160,38,.4,.13);
+  tone(660,660,.34,.04,"sine",.18);
+}
+
+function equip() {
+  blade=loot.tier;
+  const item=items[blade];
+  const previous=power;
+  power+=item.bonus;
+  phase="won";
+  loot=null;
+  updateStats();
+  byId("goal").textContent="Меч экипирован";
+  [392,494,587,784].forEach((f,i)=>tone(f,f,.35,.055,"triangle",.09*i));
+  panel("Склеп зачищен", "Меч экипирован. Урон +"+item.bonus+"\n"+previous+" → "+power+
+    "\nВ следующем бою страж станет крепче.","Ещё один бой");
+}
+
+function attack() {
+  if (hero.cooldown>0 || hero.dash>0 || paused || (phase!=="idle" && phase!=="fight")) return;
+  if (phase==="idle") phase="fight";
+  const aim=Math.atan2(enemy.y-hero.y,enemy.x-hero.x);
+  hero.face=Math.cos(aim)>=0?1:-1;
+  hero.cooldown=.45;
+  swing={angle:aim,life:.22};
+  tone(670,125,.15,.034,"sawtooth");
+  if(distance(hero,enemy)>attackRange) return;
+  enemy.hp=Math.max(0,enemy.hp-power);
+  enemy.hit=.12;
+  shake=.08;
+  damageLabel(enemy,power,"#fff3ad");
+  burst(enemy.x,enemy.y-14,"#ffd066",16);
+  tone(190,45,.18,.12);
+  if(enemy.hp===0) drop();
+}
+
+function direction() {
+  const down=(a,b) => Number(keys.has(a) || keys.has(b));
+  let x=stick.x+down("KeyD","ArrowRight")-down("KeyA","ArrowLeft");
+  let y=stick.y+down("KeyS","ArrowDown")-down("KeyW","ArrowUp");
+  if(target) {
+    if(distance(hero,target)<1) target=null;
+    else {
+      x=target.x-hero.x;
+      y=target.y-hero.y;
+    }
+  }
+  const length=Math.hypot(x,y);
+  if(length<.09) return {x:0,y:0};
+  const norm=Math.max(1,length);
+  return {x:x/norm,y:y/norm};
+}
+
+function dash() {
+  if (paused || phase==="won" || phase==="lost" || hero.recovery>0) return;
+  if (phase==="idle") phase="fight";
+  let {x,y}=direction();
+  if (!x && !y) {
+    const angle=phase==="fight"?Math.atan2(hero.y-enemy.y,hero.x-enemy.x):hero.face===1?0:Math.PI;
+    x=Math.cos(angle);
+    y=Math.sin(angle);
+  }
+  const length=Math.hypot(x,y);
+  hero.dx=x/length;
+  hero.dy=y/length;
+  hero.dash=.16;
+  hero.immune=.28;
+  hero.recovery=dashTime;
+  swing=null;
+  target=null;
+  tone(210,790,.16,.045);
+}
+
+function slam() {
+  enemy.impact=.26;
+  enemy.cooldown=1;
+  shake=.15;
+  burst(enemy.x,enemy.y,"#ff854b",24);
+  tone(110,25,.34,.15,"sawtooth");
+  if (hero.immune>0 || distance(hero,enemy)>dangerRadius) return;
+  hero.hp=Math.max(0,hero.hp-22);
+  hero.hit=.24;
+  updateStats();
+  burst(hero.x,hero.y-12,"#ff6458",12);
+  damageLabel(hero,22,"#ff9581");
+  if(hero.hp===0) {
+    phase="lost";
+    tone(195,48,.7,.08,"triangle",.15);
+    panel("Охотник пал","Красный круг показывает зону удара.\nУйдите рывком, пока он заполняется.","Попробовать снова");
+  }
+}
+
+const windupTime=.92;
+function hunt(dt) {
+  const d=distance(hero,enemy);
+  enemy.face=hero.x<enemy.x?-1:1;
+  if (d<21 && hero.dash===0) {
+    const angle=Math.atan2(hero.y-enemy.y,hero.x-enemy.x);
+    hero.x=enemy.x+21*Math.cos(angle);
+    hero.y=enemy.y+21*Math.sin(angle);
+    fit(hero);
+  }
+  if(enemy.windup>0) {
+    enemy.windup=Math.max(0,enemy.windup-dt);
+    if(enemy.windup===0) slam();
+    return;
+  }
+  if(d<34 && enemy.cooldown<=0) {
+    enemy.windup=windupTime;
+    tone(90,160,.38,.06);
+  } else if(d>28 && enemy.impact===0 && enemy.hit<.06) {
+    const step=Math.min(d-28,dt*37);
+    enemy.x+=(hero.x-enemy.x)/d*step;
+    enemy.y+=(hero.y-enemy.y)/d*step;
+    enemy.walk+=dt*11;
+    fit(enemy);
+  }
+}
+
+function tick(dt) {
+  elapsed+=dt;
+  shake=Math.max(0,shake-dt);
+  for(const key of ["cooldown","hit","immune","recovery"]) hero[key]=Math.max(0,hero[key]-dt);
+  for(const key of ["cooldown","hit","impact"]) enemy[key]=Math.max(0,enemy[key]-dt);
+  if(swing && (swing.life-=dt)<=0) swing=null;
+  const move=direction();
+  if(hero.dash>0) {
+    const step=Math.min(hero.dash,dt)*365;
+    hero.dash=Math.max(0,hero.dash-dt);
+    echoes.push({x:hero.x,y:hero.y,face:hero.face,life:.14});
+    hero.x+=hero.dx*step;
+    hero.y+=hero.dy*step;
+  } else if(move.x || move.y) {
+    if(phase==="idle") phase="fight";
+    const step=target?Math.min(dt*86,distance(hero,target)):dt*86;
+    hero.x+=move.x*step;
+    hero.y+=move.y*step;
+    hero.walk+=dt*15;
+    if(Math.abs(move.x)>.05 && !swing) hero.face=Math.sign(move.x);
+  }
+  fit(hero);
+  if(attackId!==null || keys.has("Space")) attack();
+  if(phase==="fight") hunt(dt);
+  if(phase==="loot") {
+    loot.age+=dt;
+    if(loot.age>.48 && distance(hero,loot)<20) equip();
+  }
+  for(const p of particles) {
+    p.x+=p.vx*dt;
+    p.y+=p.vy*dt;
+    p.vy+=110*dt;
+    p.life-=dt;
+  }
+  particles=particles.filter(p=>p.life>0);
+  for(const n of numbers) {
+    n.y-=32*dt;
+    n.life-=dt;
+  }
+  numbers=numbers.filter(n=>n.life>0);
+  for(const echo of echoes) echo.life-=dt;
+  echoes=echoes.filter(e=>e.life>0);
+}
+
+
+function drawFlame({x,y}, index) {
+  const t=elapsed*9+index*53;
+  glow(ctx,x,y-6,24+Math.sin(t)*2,"#ff701942");
+  for(let i=0;i<5;i++) {
+    const px=x-4+i*2;
+    const h=Math.round(8+Math.sin(t+i*19)*3+Math.cos(t*2-i)*2)-Math.abs(i-2);
+    rect(ctx,px-1,y-h,3,h,"#ed4417");
+    rect(ctx,px+Math.sin(i+t),y-h-2,2,3,"#ff8630");
+    rect(ctx,px,y-h*.68,2,Math.ceil(h*.68),"#ffad21");
+  }
+  rect(ctx,x-3,y-4,7,4,"#ffde53");
+  rect(ctx,x-1,y-6,3,6,"#fff5bc");
+  for(let i=0;i<5;i++) {
+    const k=(t*1.65+i*13)%23;
+    rect(ctx,x+5*Math.sin(i*13+t*.4+k/9),y-4-k,1,k<12?2:1,k<16?"#ffcd56":"#ee6a2d");
+  }
+}
+
+function drawAmbience() {
+  torches.forEach(drawFlame);
+  for(const c of crystals) glow(ctx,c.x,c.y,13+Math.sin(elapsed*3+c.y)*3,"#18ccea3a");
+  for(let i=0;i<48;i++) {
+    const x=edge+((i*71.2)%(width-2*edge))+Math.sin(elapsed+i)*4;
+    const y=floorBottom-(elapsed*5+i*131.2)%(floorBottom-floorTop+34);
+    ctx.globalAlpha=.28+Math.sin(elapsed*2+i)*.22;
+    rect(ctx,x,y,1,1,i%2?"#ffe598":"#66e6ff");
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawDanger() {
+  if(!enemy.windup && !enemy.impact) return;
+  const {x,y,windup,impact}=enemy;
+  const fraction=1-windup/windupTime;
+  ctx.save();
+  if(impact>0) ctx.globalAlpha=impact/.26;
+  ellipse(ctx,x,y,dangerRadius,dangerRadius,"#ff251c36");
+  ellipse(ctx,x,y,dangerRadius*fraction,dangerRadius*fraction,impact?"#ffb445a1":"#fa322c66");
+  ctx.beginPath();
+  ctx.arc(x,y,dangerRadius,0,tau);
+  ctx.lineWidth=1.5;
+  ctx.strokeStyle=impact?"#ffdda1":"#ff7563";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHero(actor, faded=false) {
+  const x=Math.round(actor.x), y=Math.round(actor.y);
+  const bob=faded ? 0 : Math.round(Math.sin(elapsed*3)*.7+Math.abs(Math.sin(hero.walk))*2);
+  ctx.save();
+  ctx.translate(x,y-bob);
+  ctx.scale(actor.face,1);
+  if(!faded && hero.hit>0 && Math.floor(hero.hit*23)%2) ctx.globalAlpha=.5;
+  ctx.drawImage(knight,-13,-33);
+  if(!faded && !swing) {
+    const offset=Math.round(Math.cos(elapsed*3));
+    ctx.drawImage(blades[blade],6,-23+offset);
+  }
+  ctx.restore();
+  if(faded) return;
+  if(swing) {
+    const t=1-swing.life/.22;
+    ctx.save();
+    ctx.translate(x,y-12);
+    ctx.rotate(swing.angle-1.45+t*2.9);
+    for(let i=0;i<7;i++) {
+      ctx.beginPath();
+      ctx.arc(0,0,34-i*.75,-1.75+.1*i,0);
+      ctx.globalAlpha=(1-t)*(1-i/8);
+      ctx.lineWidth=2;
+      ctx.strokeStyle=i===0?"#f4ffff":"#69e8ff";
+      ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    ctx.rotate(.79);
+    ctx.drawImage(blades[blade],5,-24,21,21);
+    ctx.restore();
+  }
+  if (phase==="idle") {
+    const yMark=y-47+Math.round(2*Math.sin(elapsed*4));
+    glow(ctx,x,yMark,10,"#34fcff4d");
+    ctx.drawImage(marker,x-5,yMark);
+  }
+}
+
+function drawEnemy() {
+  const x=Math.round(enemy.x), y=Math.round(enemy.y);
+  const bob=Math.round(Math.sin(elapsed*3.3)*.8+Math.abs(Math.sin(enemy.walk))*2);
+  const lift=enemy.windup?Math.round((1-enemy.windup/windupTime)*5):0;
+  ctx.save();
+  ctx.translate(x,y-bob-lift);
+  ctx.scale(-enemy.face,1);
+  if(enemy.hit>.05) ctx.globalAlpha=.65;
+  ctx.drawImage(guard,-17,-36);
+  glow(ctx,-2,-20,11,enemy.windup?"#fc562bc9":"#ff531127");
+  ctx.restore();
+  rect(ctx,x-19,y-46,38,6,"#070914");
+  rect(ctx,x-18,y-45,36,4,"#64304a");
+  const bar=Math.ceil(34*enemy.hp/enemy.maxHp);
+  rect(ctx,x-17,y-44,bar,2,"#f34341");
+  rect(ctx,x-17,y-44,bar,1,"#ff8060");
+  if(enemy.windup) {
+    rect(ctx,x-2,y-58,5,10,"#311424");
+    rect(ctx,x-1,y-57,3,5,"#ffc155");
+    rect(ctx,x-1,y-51,3,2,"#ffe991");
+  }
+}
+
+function drawLoot() {
+  const x=Math.round(loot.x), y=Math.round(loot.y);
+  const color=items[loot.tier].color;
+  const bounce=Math.sin(Math.min(1,loot.age*2.1)*Math.PI)*15;
+  const lift=Math.round(6+bounce+Math.sin(5*loot.age)*2);
+  ellipse(ctx,x,y,12,4,"#09071b88");
+  glow(ctx,x,y-11,30,color+"69");
+  const beam=ctx.createLinearGradient(x,y-68,x,y);
+  beam.addColorStop(0,color+"00");
+  beam.addColorStop(1,color+"77");
+  rect(ctx,x-6,y-68,12,68,beam);
+  ctx.drawImage(blades[loot.tier],x-12,y-24-lift,24,24);
+  for(let i=0;i<8;i++) {
+    const dy=(loot.age*16+13*i)%40;
+    const dx=Math.sin(i*13+loot.age)*14;
+    rect(ctx,x+dx,y-dy,1,2,color);
+  }
+}
+function draw() {
+  ctx.save();
+  if(shake>0) ctx.translate(Math.round(Math.sin(elapsed*130)*shake*13),Math.round(Math.cos(elapsed*150)*shake*13));
+  ctx.drawImage(room,0,0);
+  drawAmbience();
+  if(target) {
+    ctx.strokeStyle="#96e4ef";
+    ctx.beginPath();
+    ctx.ellipse(target.x,target.y,5,3,0,0,tau);
+    ctx.stroke();
+  }
+  if(enemy.hp>0) {
+    drawDanger();
+    ellipse(ctx,enemy.x,enemy.y,19,6,"#060616a8");
+  }
+  ellipse(ctx,hero.x,hero.y,14,5,"#060616a8");
+  for(const e of echoes) {
+    ctx.globalAlpha=e.life*2.5;
+    drawHero(e,true);
+  }
+  ctx.globalAlpha=1;
+  if(enemy.hp>0 && enemy.y<=hero.y) drawEnemy();
+  drawHero(hero);
+  if(enemy.hp>0 && enemy.y>hero.y) drawEnemy();
+  if(loot) drawLoot();
+  for(const p of particles) rect(ctx,p.x,p.y,p.size,p.size,p.color);
+  ctx.font="bold 12px monospace";
+  ctx.textAlign="center";
+  ctx.lineWidth=3;
+  ctx.strokeStyle="#130e23";
+  for(const n of numbers) {
+    ctx.globalAlpha=Math.min(1,n.life*5);
+    ctx.strokeText("−"+n.amount,n.x,n.y);
+    ctx.fillStyle=n.color;
+    ctx.fillText("−"+n.amount,n.x,n.y);
+  }
+  ctx.restore();
+  if(hero.hit>0) rect(ctx,0,0,width,height,"rgba(243,40,50,"+hero.hit*.64+")");
+  byId("timer").style.setProperty("--time",hero.recovery/dashTime*360+"deg");
+}
+
+function resetStick() {
+  stick.id=null;
+  stick.x=stick.y=0;
+  byId("knob").style.transform="";
+}
+
+function clearInput() {
+  keys.clear();
+  resetStick();
+  target=null;
+  attackId=null;
+  byId("attack").classList.remove("held");
+}
+
+function moveStick(event) {
+  if(stick.id!==event.pointerId) return;
+  const bounds=byId("stick").getBoundingClientRect();
+  const max=bounds.width*.31;
+  const dx=event.clientX-bounds.left-bounds.width/2;
+  const dy=event.clientY-bounds.top-bounds.height/2;
+  const length=Math.max(Math.hypot(dx,dy),max);
+  stick.x=dx/length;
+  stick.y=dy/length;
+  byId("knob").style.transform="translate("+stick.x*max+"px,"+stick.y*max+"px)";
+}
+
+byId("stick").addEventListener("pointerdown",event=>{
+  if(stick.id!==null) return;
+  target=null;
+  stick.id=event.pointerId;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  moveStick(event);
+});
+byId("stick").addEventListener("pointermove",moveStick);
+byId("attack").addEventListener("pointerdown",event=>{
+  if(attackId!==null) return;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  attackId=event.pointerId;
+  byId("attack").classList.add("held");
+  attack();
+});
+byId("dash").addEventListener("pointerdown",dash);
+function release(event) {
+  if (event.pointerId===stick.id) resetStick();
+  if (event.pointerId===attackId) {
+    attackId=null;
+    byId("attack").classList.remove("held");
+  }
+}
+for(const name of ["pointerup","pointercancel","lostpointercapture"]) window.addEventListener(name,release);
+world.addEventListener("pointerdown",event=>{
+  if(stick.id!==null || event.button!==0) return;
+  target={x:event.clientX/innerWidth*width,y:event.clientY/innerHeight*height};
+  if(loot && Math.abs(target.x-loot.x)<20 && Math.abs(target.y-loot.y+14)<28) target={x:loot.x,y:loot.y};
+  fit(target);
+});
+byId("sound").onclick=()=>{
+  soundOn=!soundOn;
+  icon("#sound canvas",soundOn?speaker:muted);
+  byId("sound").setAttribute("aria-pressed",String(soundOn));
+  if(soundOn) {
+    unlock();
+    tone(520,780,.14);
+  }
+};
+byId("pause").onclick=pause;
+byId("resume").onclick=resume;
+window.addEventListener("pointerdown",unlock,true);
+window.addEventListener("keydown",event=>{
+  if(event.altKey || event.ctrlKey || event.metaKey) return;
+  const code=event.code;
+  unlock();
+  if(code==="Escape" && !event.repeat) {
+    if(paused) resume();
+    else pause();
+    return;
+  }
+  if(paused || phase==="won" || phase==="lost") return;
+  if(!["ArrowUp","ArrowRight","ArrowLeft","ArrowDown","KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ShiftRight"].includes(code)) return;
+  event.preventDefault();
+  if(event.repeat) return;
+  keys.add(code);
+  if(code==="Space") attack();
+  else if(code.startsWith("Shift")) dash();
+  else target=null;
+});
+window.addEventListener("keyup",e=>keys.delete(e.code));
+window.addEventListener("contextmenu",e=>e.preventDefault());
+function suspend() {
+  clearInput();
+  if(phase==="fight" || phase==="loot") pause();
+}
+window.addEventListener("blur",suspend);
+document.addEventListener("visibilitychange",()=>{if(document.hidden) suspend()});
+window.addEventListener("resize",resize);
+
+let lastFrame=0;
+function frame(now) {
+  let remaining=Math.min((now-lastFrame)/1000,.075);
+  lastFrame=now;
+  if(!paused && phase!=="won" && phase!=="lost") {
+    while(remaining>0) {
+      const step=Math.min(remaining,1/60);
+      tick(step);
+      remaining-=step;
+      if(phase==="won" || phase==="lost") break;
+    }
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+byId("goal").textContent="Победите стража";
+resize();
+start();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
